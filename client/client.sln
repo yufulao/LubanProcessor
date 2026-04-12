@@ -1,0 +1,49 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 11.00
+# Visual Studio 2010
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unity.TextMeshPro", "Unity.TextMeshPro.csproj", "{585d0195-7c2b-c560-4a76-f418f8ca6686}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unity.TextMeshPro.Editor", "Unity.TextMeshPro.Editor.csproj", "{59744692-fbd8-8493-151d-b87157382913}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Assembly-CSharp", "Assembly-CSharp.csproj", "{569a85a2-4aab-f951-60bb-1b6fc96e8c70}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Luban.Editor", "Luban.Editor.csproj", "{626e92a2-f5d5-d9ee-5d87-b157d941d226}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Luban.Runtime", "Luban.Runtime.csproj", "{885baac2-11c9-4a21-2d8b-062d2e57b4f3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unity.TextMeshPro.Editor.Tests", "Unity.TextMeshPro.Editor.Tests.csproj", "{f3f42e0b-ca31-924b-17d1-1a4f6e8b8ca9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Assembly-CSharp-Editor", "Assembly-CSharp-Editor.csproj", "{ce9fc52f-b1bc-d313-fb79-5dd1af79a2af}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Unity.TextMeshPro.Tests", "Unity.TextMeshPro.Tests.csproj", "{7d993342-2525-48f9-2e3c-174b0080b11e}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Assembly-CSharp-firstpass", "Assembly-CSharp-firstpass.csproj", "{a0431b3a-6e27-fb34-197e-1acde9001a0f}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{585d0195-7c2b-c560-4a76-f418f8ca6686}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{585d0195-7c2b-c560-4a76-f418f8ca6686}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{59744692-fbd8-8493-151d-b87157382913}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{59744692-fbd8-8493-151d-b87157382913}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{569a85a2-4aab-f951-60bb-1b6fc96e8c70}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{569a85a2-4aab-f951-60bb-1b6fc96e8c70}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{626e92a2-f5d5-d9ee-5d87-b157d941d226}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{626e92a2-f5d5-d9ee-5d87-b157d941d226}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{885baac2-11c9-4a21-2d8b-062d2e57b4f3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{885baac2-11c9-4a21-2d8b-062d2e57b4f3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{f3f42e0b-ca31-924b-17d1-1a4f6e8b8ca9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{f3f42e0b-ca31-924b-17d1-1a4f6e8b8ca9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ce9fc52f-b1bc-d313-fb79-5dd1af79a2af}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ce9fc52f-b1bc-d313-fb79-5dd1af79a2af}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7d993342-2525-48f9-2e3c-174b0080b11e}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7d993342-2525-48f9-2e3c-174b0080b11e}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{a0431b3a-6e27-fb34-197e-1acde9001a0f}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{a0431b3a-6e27-fb34-197e-1acde9001a0f}.Debug|Any CPU.Build.0 = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

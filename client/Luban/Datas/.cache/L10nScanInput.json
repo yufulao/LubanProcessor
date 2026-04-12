@@ -1,0 +1,20 @@
+﻿[
+  {
+    "prefabPath": "Assets/Res/Prefab/TestPanel.prefab",
+    "componentPath": "GameObject (1)",
+    "text": null,
+    "oldId": 0
+  },
+  {
+    "prefabPath": "Assets/Res/Prefab/TestPanel.prefab",
+    "componentPath": "GameObject (2)",
+    "text": null,
+    "oldId": 0
+  },
+  {
+    "prefabPath": "Assets/Res/Prefab/TestUI.prefab",
+    "componentPath": "TestUI",
+    "text": null,
+    "oldId": 0
+  }
+]
