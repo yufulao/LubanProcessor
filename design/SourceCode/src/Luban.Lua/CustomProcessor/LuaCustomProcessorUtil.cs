@@ -254,6 +254,22 @@ internal static class LuaCustomProcessorUtil
     }
 
     /// <summary>
+    /// 将字段名格式化为合法的 Lua 表字段键（合法非关键字标识符直接输出原名，否则使用 ["..."] 形式）。
+    /// </summary>
+    public static string FormatLuaFieldKey(string fieldName)
+    {
+        if (ConstFieldCustomProcessorUtil.IsValidBasicIdentifier(fieldName) && !s_luaKeywords.Contains(fieldName))
+        {
+            return fieldName;
+        }
+
+        string escaped = DataUtil.EscapeLuaStringWithQuote(fieldName);
+        return escaped.StartsWith("[", StringComparison.Ordinal)
+            ? $"[ {escaped} ]"
+            : $"[{escaped}]";
+    }
+
+    /// <summary>
     /// 将 DType 格式化为安全的 Lua 表键（例如 [100]、["foo"]、[ [[bar]] ]）。
     /// </summary>
     public static string FormatLuaTableKey(DType key)

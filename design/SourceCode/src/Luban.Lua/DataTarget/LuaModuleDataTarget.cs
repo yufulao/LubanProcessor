@@ -1,8 +1,11 @@
 using Luban.CustomProcessor;
+using Luban.DataLoader;
+using Luban.Datas;
 using Luban.DataTarget;
 using Luban.Defs;
 using Luban.Lua.CustomProcessor;
 using Luban.Lua.DataVisitors;
+using Luban.Utils;
 using System.Text;
 
 namespace Luban.Lua.DataTarget;
@@ -195,7 +198,7 @@ public class LuaModuleDataTarget : DataTargetBase
                 throw new Exception($"singleton table '{table.FullName}' has no record to export");
             }
 
-            sb.Append("local data = ").Append(records[0].Data.Apply(ToLuaLiteralVisitor.Ins)).Append(lineEnding);
+            AppendSingletonDataDefinition(sb, records[0].Data, lineEnding);
             return;
         }
 
@@ -228,6 +231,49 @@ public class LuaModuleDataTarget : DataTargetBase
                     .Append(',')
                     .Append(lineEnding);
             }
+        }
+        sb.Append('}').Append(lineEnding);
+    }
+
+    private static void AppendSingletonDataDefinition(StringBuilder sb, DBean data, string lineEnding)
+    {
+        var entries = new List<(string Key, string Value)>();
+        if (data.Type.IsAbstractType)
+        {
+            entries.Add((
+                LuaCustomProcessorUtil.FormatLuaFieldKey(FieldNames.LuaTypeNameKey),
+                DataUtil.EscapeLuaStringWithQuote(DataUtil.GetImplTypeName(data))));
+        }
+
+        int index = 0;
+        foreach (var fieldValue in data.Fields)
+        {
+            var defField = (DefField)data.ImplType.HierarchyFields[index++];
+            if (fieldValue == null || !defField.NeedExport())
+            {
+                continue;
+            }
+
+            entries.Add((
+                LuaCustomProcessorUtil.FormatLuaFieldKey(defField.Name),
+                fieldValue.Apply(ToLuaLiteralVisitor.Ins)));
+        }
+
+        if (entries.Count == 0)
+        {
+            sb.Append("local data = {}").Append(lineEnding);
+            return;
+        }
+
+        sb.Append("local data = {").Append(lineEnding);
+        foreach (var entry in entries)
+        {
+            sb.Append("    ")
+                .Append(entry.Key)
+                .Append(" = ")
+                .Append(entry.Value)
+                .Append(',')
+                .Append(lineEnding);
         }
         sb.Append('}').Append(lineEnding);
     }
