@@ -1,5 +1,4 @@
-class {{__name}}
-{
+class {{__name}} {
     public:
     {{~for table in __tables ~}}
 {{~if table.comment != '' ~}}
@@ -10,13 +9,16 @@ class {{__name}}
      {{make_cpp_name table.full_name}} {{table.name}};
     {{~end~}}
 
-    bool load(::luban::Loader<::luban::ByteBuf> loader)
-    {
+    bool load(::luban::Loader<::luban::ByteBuf> loader) {
         ::luban::ByteBuf buf;
         {{~for table in __tables~}}
         buf.clear();
-        if (!loader(buf, "{{table.output_data_file}}")) return false;
-        if (!{{table.name}}.load(buf)) return false;
+        if (!loader(buf, "{{table.output_data_file}}")) {
+            return false;
+        }
+        if (!{{table.name}}.load(buf)) {
+            return false;
+        }
         {{~end~}}
         return true;
     }

@@ -1,0 +1,22 @@
+#include "{{__tables_header_file}}"
+
+{{namespace_with_grace_begin __top_module}}
+
+bool Tables::load(::luban::Loader<::luban::ByteBuf> loader) {
+    ::luban::ByteBuf buf;
+    {{~for line in __custom_processor_tables_constructor_lines~}}
+    {{line}}
+    {{~end~}}
+    {{~for table in __tables~}}
+    buf.clear();
+    if (!loader(buf, "{{table.output_data_file}}")) {
+        return false;
+    }
+    if (!{{table.name}}.load(buf)) {
+        return false;
+    }
+    {{~end}}
+    return true;
+}
+
+{{namespace_with_grace_end __top_module}}

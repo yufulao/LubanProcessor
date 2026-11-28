@@ -153,7 +153,11 @@ public sealed class L10nCustomProcessor : CustomProcessorBase
 
         if (!ctx.HasSubColumn(L10nCustomProcessorUtil.IdSubColumn))
         {
-            throw new Exception($"l10n 字段缺少子列 '{L10nCustomProcessorUtil.IdSubColumn}'");
+            throw new Exception($"l10n field is missing subcolumn '{L10nCustomProcessorUtil.IdSubColumn}'. file={ctx.FilePath} sheet={ctx.SheetName}");
+        }
+        if (!ctx.HasSubColumn(L10nCustomProcessorUtil.TextSubColumn))
+        {
+            throw new Exception($"l10n field is missing subcolumn '{L10nCustomProcessorUtil.TextSubColumn}'. Merge the parent field header across both Id and Text columns. file={ctx.FilePath} sheet={ctx.SheetName}");
         }
 
         string idText = ctx.GetSubColumnText(L10nCustomProcessorUtil.IdSubColumn);

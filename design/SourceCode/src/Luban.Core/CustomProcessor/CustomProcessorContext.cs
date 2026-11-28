@@ -197,6 +197,32 @@ public class CustomProcessorContext
     }
 
     /// <summary>
+    /// 判断当前运行是否请求了指定代码目标。
+    /// </summary>
+    public bool HasCodeTarget(string codeTargetName)
+    {
+        if (string.IsNullOrWhiteSpace(codeTargetName) || Arguments?.CodeTargets == null)
+        {
+            return false;
+        }
+
+        return Arguments.CodeTargets.Any(t => string.Equals(t, codeTargetName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// 判断当前运行是否请求了指定数据目标。
+    /// </summary>
+    public bool HasDataTarget(string dataTargetName)
+    {
+        if (string.IsNullOrWhiteSpace(dataTargetName) || Arguments?.DataTargets == null)
+        {
+            return false;
+        }
+
+        return Arguments.DataTargets.Any(t => string.Equals(t, dataTargetName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// 将空代码目标名标准化为全局目标标记。
     /// </summary>
     private static string NormalizeCodeTargetName(string codeTargetName)

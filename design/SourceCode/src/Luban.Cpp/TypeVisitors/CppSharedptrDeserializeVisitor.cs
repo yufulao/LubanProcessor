@@ -31,7 +31,7 @@ public class CppSharedptrDeserializeVisitor : DecoratorFuncVisitor<string, strin
     {
         if (type.IsNullable)
         {
-            return $"{{ bool _has_value_; if(!{bufName}.readBool(_has_value_)){{return false;}}  if(_has_value_) {{ {fieldName}.reset({(type.IsBean ? "" : $"new {type.Apply(CppUnderlyingDeclaringTypeNameVisitor.Ins)}()")}); {type.Apply(CppSharedptrUnderlyingDeserializeVisitor.Ins, bufName, $"{(type.IsBean ? "" : "*")}{fieldName}", depth + 1, CppSharedptrDeclaringTypeNameVisitor.Ins)} }} else {{ {fieldName}.reset(); }} }}";
+            return $"{{ bool has_value = false; if (!{bufName}.readBool(has_value)) {{ return false; }} switch (has_value) {{ case false: {{ {fieldName}.reset(); break; }} case true: {{ {fieldName}.reset({(type.IsBean ? "" : $"new {type.Apply(CppUnderlyingDeclaringTypeNameVisitor.Ins)}()")}); {type.Apply(CppSharedptrUnderlyingDeserializeVisitor.Ins, bufName, $"{(type.IsBean ? "" : "*")}{fieldName}", depth + 1, CppSharedptrDeclaringTypeNameVisitor.Ins)} break; }} default: {{ return false; }} }} }}";
         }
         else
         {

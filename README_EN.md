@@ -21,7 +21,7 @@ Implements three project-level customizations via lifecycle hooks — **auto l10
 - **Lifecycle hooks**: Covers the full pipeline — schema parse → data load → code gen → data gen → file save
 - **Self-registration**: Annotate with `[CustomProcessorAttribute]`, discovered by reflection automatically
 - **Cross-processor communication**: `CustomProcessorContext` key-value state store + code injection slots into native generated files
-- **Layered design**: `Luban.Core` (language-agnostic interfaces) / `Luban.CSharp` (C# generation), extensible to other target languages
+- **Layered design**: `Luban.Core` (language-agnostic parsing, validation & unified `bin` emission at `Priority = 200+`) / `Luban.CSharp` / `Luban.Cpp` / `Luban.Lua` (target-specific code & module generation at `Priority = 100`), with native C#, C++, and Lua support
 
 ### l10n — Auto Id Assignment
 
@@ -42,17 +42,19 @@ Implements three project-level customizations via lifecycle hooks — **auto l10
 
 ### ConstDict — Runtime Multi-Key Index Dictionaries
 
-- Declared in `__tables__.xlsx` tags column; generates `partial` files at export time
-- Access via `CfgXxx.DictName[key]` at runtime — no more `DataList.Where()` traversal
+- Declared in `__tables__.xlsx` tags column; automatically emits target-specific implementations:
+  - **C# (`cs-bin`)**: Generates standalone `CfgXxx.ConstDict.cs` partial files supporting `ctor` / `resolve` and `ref` projections
+  - **C++ (`cpp-sharedptr-bin`)**: Injects table members and `getXxx()` accessors via template injection slots
+  - **Lua (`lua-lua` + `lua-module` / `lua`)**: Precomputes deterministic lookup tables at generation time (plain fields, `@row`, and cross-table `ref` projections), embedded into `cfg_*_data.lua` or emitted as standalone `*_const_dict.lua`
 - Supports `one` (1:1) and `list` (1:N) modes; nullable keys auto-skip null rows
-- Uses `partial void` injection — if no declaration exists, compiler eliminates the call with zero overhead
 
 ### ConstField — Static Constant Class Extraction
 
-- Declared in a field's type column; extracts config row values into C# static constants
-- Constants stay in sync with the table — updated every export, with full IDE type-checking and navigation
-- Multiple tables sharing the same `class` name are automatically merged into one class
-- Uses `ByteBuf` binary protocol, reusing the native `loader` — no extra startup overhead
+- Declared in a field's type column; extracts config row values into target-native constant definitions:
+  - **C# (`cs-bin`)**: Generates `DefXxx.cs` static classes + `.bytes`, reusing native `ByteBuf` `loader`
+  - **C++ (`cpp-sharedptr-bin`)**: Generates `DefXxx.h` / `DefXxx.cpp` + `.bytes`, auto-injected into `Tables.h` / `Tables.cpp`
+  - **Lua (`lua-lua`)**: Generates standalone lowercase `snake_case.lua` literal modules (e.g. `def_planet.lua`), alongside standalone enum modules (e.g. `def_language.lua`) for direct per-module `require`
+- Multiple tables sharing the same `class` name are automatically merged with unified core-layer validation
 
 ---
 
@@ -62,23 +64,39 @@ Implements three project-level customizations via lifecycle hooks — **auto l10
 SourceCode/src/
 ├── Luban.Core/
 │   └── CustomProcessor/
-│       ├── CustomProcessorBase.cs          # Lifecycle base class
-│       ├── CustomProcessorManager.cs       # Registration & dispatch
-│       ├── CustomProcessorContext.cs       # Cross-processor state container
-│       ├── ICustomFieldLoadContext.cs      # Data load hook context interface
-│       ├── ConstDict/                      # ConstDict shared utilities (language-agnostic)
-│       ├── ConstField/                     # ConstField shared utilities (language-agnostic)
-│       └── L10n/                           # l10n shared utilities (language-agnostic)
-└── Luban.CSharp/
+│       ├── CustomProcessorBase.cs              # Lifecycle base class
+│       ├── CustomProcessorManager.cs           # Registration & dispatch (by Priority desc)
+│       ├── CustomProcessorContext.cs           # Cross-processor state & target queries
+│       ├── CustomProcessorCodeInjectionSlotNames.cs
+│       ├── ICustomFieldLoadContext.cs          # Data load hook context interface
+│       ├── ConstDict/                          # Core models & validation (Priority = 200)
+│       ├── ConstField/                         # Core models, validation & bin emit (Priority = 210)
+│       └── L10n/                               # l10n shared utilities (language-agnostic)
+├── Luban.CSharp/
+│   └── CustomProcessor/
+│       ├── CSharpCustomProcessorUtil.cs
+│       ├── ConstDict/CSharpConstDictCustomProcessor.cs
+│       ├── ConstField/CSharpConstFieldCustomProcessor.cs
+│       └── L10n/L10nCustomProcessor.cs
+├── Luban.Cpp/
+│   └── CustomProcessor/
+│       ├── CppCustomProcessorUtil.cs
+│       ├── ConstDict/CppConstDictCustomProcessor.cs
+│       └── ConstField/CppConstFieldCustomProcessor.cs
+└── Luban.Lua/
+    ├── DataTarget/
+    │   └── LuaModuleDataTarget.cs              # Style-aligned -d lua-module target
     └── CustomProcessor/
-        ├── ConstDict/ConstDictCustomProcessor.cs
-        ├── ConstField/ConstFieldCustomProcessor.cs
-        └── L10n/L10nCustomProcessor.cs
+        ├── LuaCustomProcessorUtil.cs
+        ├── ConstDict/LuaConstDictCustomProcessor.cs
+        ├── ConstField/LuaConstFieldCustomProcessor.cs
+        ├── Enum/LuaEnumCustomProcessor.cs
+        └── Module/LuaTablesModuleCustomProcessor.cs
 
 client/Assets/Scripts/l10n/
-├── UIText.cs                               # TMP wrapper with static text + copy guard
+├── UIText.cs                                   # TMP wrapper with static text + copy guard
 └── Editor/
-    └── L10nPrefabScanner.cs                # Prefab scan & writeback editor tool
+    └── L10nPrefabScanner.cs                    # Prefab scan & writeback editor tool
 ```
 
 ---

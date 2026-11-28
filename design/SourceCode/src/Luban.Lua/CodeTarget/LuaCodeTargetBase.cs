@@ -19,13 +19,24 @@
 // SOFTWARE.
 
 using Luban.CodeTarget;
+using Luban.Lua.CustomProcessor;
 using Luban.Lua.TemplateExtensions;
 using Scriban;
+using System.Text;
 
 namespace Luban.Lua.CodeTarget;
 
 public abstract class LuaCodeTargetBase : AllInOneTemplateCodeTargetBase
 {
+    public override Encoding FileEncoding
+    {
+        get
+        {
+            string encoding = EnvManager.Current.GetOptionOrDefault(Name, BuiltinOptionNames.FileEncoding, true, "");
+            return string.IsNullOrEmpty(encoding) ? LuaCustomProcessorUtil.Utf8NoBom : Encoding.GetEncoding(encoding);
+        }
+    }
+
     public override string FileHeader => CommonFileHeaders.AUTO_GENERATE_LUA;
 
     protected override string FileSuffixName => "lua";

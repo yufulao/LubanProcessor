@@ -6,6 +6,11 @@ namespace Luban.CustomProcessor;
 public static class CustomProcessorCodeInjectionSlotNames
 {
     /// <summary>
+    /// 向生成的 Tables 头文件（如 C++ Tables.h）中注入额外的 #include 语句。
+    /// </summary>
+    public const string TablesHeaderIncludes = "tables.header.includes";
+
+    /// <summary>
     /// 向生成的 Tables 管理器构造函数中注入语句。
     /// </summary>
     public const string TablesConstructor = "tables.constructor";

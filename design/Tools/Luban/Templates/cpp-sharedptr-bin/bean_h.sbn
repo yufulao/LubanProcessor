@@ -1,0 +1,16 @@
+#pragma once
+
+#include "CfgBean.h"
+{{~for file in __enum_header_files~}}
+#include "{{file}}"
+{{~end~}}
+
+{{namespace_with_grace_begin __top_module}}
+
+{{~for bean in __beans~}}
+struct {{make_cpp_name bean.full_name}};
+{{~end}}
+
+{{namespace_with_grace_end __top_module}}
+
+{{__bean_code}}

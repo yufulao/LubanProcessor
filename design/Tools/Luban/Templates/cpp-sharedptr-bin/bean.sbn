@@ -5,13 +5,13 @@
  * {{escape_comment __this.comment}}
  */
 {{~end~}}
-struct {{__name}} : public{{if __parent_def_type}} {{make_cpp_name __parent_def_type.full_name}} {{else}} luban::CfgBean {{end}}
-{
-    static bool deserialize{{__name}}(::luban::ByteBuf& _buf, ::luban::SharedPtr<{{__name}}>& _out);
+struct {{__name}} : public{{if __parent_def_type}} {{make_cpp_name __parent_def_type.full_name}} {{else}} luban::CfgBean {{end}} {
+    static bool deserialize{{__name}}(::luban::ByteBuf &_buf, ::luban::SharedPtr<{{__name}}> &_out);
 
-    virtual ~{{__name}}() {}
+    ~{{__name}}() override {
+    }
 
-    bool deserialize(::luban::ByteBuf& _buf);
+    bool deserialize(::luban::ByteBuf &_buf);
 
     {{~ for field in __export_fields ~}}
 {{~if field.comment != '' ~}}
@@ -25,7 +25,9 @@ struct {{__name}} : public{{if __parent_def_type}} {{make_cpp_name __parent_def_
 {{~if !__this.is_abstract_type~}}
     static constexpr int __ID__ = {{__this.id}};
 
-    int getTypeId() const override { return __ID__; }
+    int getTypeId() const override {
+        return __ID__;
+    }
 {{~end~}}
 };
 

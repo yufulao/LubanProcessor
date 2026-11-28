@@ -1,0 +1,27 @@
+#pragma once
+
+#include "CfgBean.h"
+{{~for file in __table_header_files~}}
+#include "{{file}}"
+{{~end~}}
+{{~for line in __custom_processor_tables_header_include_lines~}}
+{{line}}
+{{~end~}}
+
+{{namespace_with_grace_begin __top_module}}
+
+class Tables {
+public:
+    {{~for table in __tables ~}}
+{{~if table.comment != '' ~}}
+    /**
+     * {{escape_comment table.comment}}
+     */
+{{~end~}}
+    {{make_cpp_name table.full_name}} {{table.name}};
+    {{~end}}
+
+    bool load(::luban::Loader<::luban::ByteBuf> loader);
+};
+
+{{namespace_with_grace_end __top_module}}

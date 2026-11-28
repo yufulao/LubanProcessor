@@ -50,6 +50,15 @@
       <None Update="Templates\cpp-sharedptr-bin\bean.sbn">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
+      <None Update="Templates\cpp-sharedptr-bin\bean_cpp.sbn">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="Templates\cpp-sharedptr-bin\bean_h.sbn">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="Templates\cpp-sharedptr-bin\enum_h.sbn">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
       <None Update="Templates\cpp-sharedptr-bin\schema_cpp.sbn">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
@@ -59,7 +68,16 @@
       <None Update="Templates\cpp-sharedptr-bin\table.sbn">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
+      <None Update="Templates\cpp-sharedptr-bin\table_h.sbn">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
       <None Update="Templates\cpp-sharedptr-bin\tables.sbn">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="Templates\cpp-sharedptr-bin\tables_cpp.sbn">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="Templates\cpp-sharedptr-bin\tables_h.sbn">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
       <None Update="Templates\common\cpp\enum.sbn">

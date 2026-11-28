@@ -1,5 +1,3 @@
-using Luban.CodeTarget;
-using Luban.CSharp.TypeVisitors;
 using Luban.DataTarget;
 using Luban.DataVisitors;
 using Luban.Datas;
@@ -7,98 +5,26 @@ using Luban.Defs;
 using Luban.Serialization;
 using Luban.Types;
 using Luban.Utils;
-using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Luban.CustomProcessor;
 
 /// <summary>
-/// 将 ConstField 声明导出为独立的代码文件和二进制文件，同时保持 Luban 原生字节流加载模型。
+/// 语言无关的 ConstField 核心处理器：负责类型解析、绑定收集、数据聚合校验及统一二进制数据导出。
+/// 各目标语言代码生成由对应的语言处理器（Priority = 100）消费上下文产物完成。
 /// </summary>
-[CustomProcessorAttribute("const-field", Priority = 100)]
-public sealed class ConstFieldCustomProcessor : CustomProcessorBase
+[CustomProcessorAttribute("const-field-core", Priority = 210)]
+public sealed class ConstFieldCoreCustomProcessor : CustomProcessorBase
 {
-    private const string BindingsStateKey = "custom-processor.const-field.bindings";
-
-    private const string ClassesStateKey = "custom-processor.const-field.classes";
-
-    private static readonly Regex s_identifierRegex = new("^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled);
-
-    private static readonly HashSet<string> s_csharpKeywords = new(StringComparer.Ordinal)
-    {
-        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue", "decimal", "default", "delegate",
-        "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in",
-        "int", "interface", "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
-        "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true",
-        "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while"
-    };
-
     /// <summary>
-    /// 描述单个 ConstField 列如何映射到源值字段和目标生成类。
-    /// </summary>
-    private sealed class ConstFieldBinding
-    {
-        public DefTable Table { get; init; }
-
-        public DefField ConstField { get; init; }
-
-        public DefField ValueField { get; init; }
-
-        public string DeclaredNamespace { get; init; }
-
-        public string ClassName { get; init; }
-
-        public string RelativeCodePath { get; init; }
-    }
-
-    /// <summary>
-    /// 聚合同一个生成类及其二进制文件所需的全部常量条目。
-    /// </summary>
-    private sealed class ConstClassData
-    {
-        public string DeclaredNamespace { get; init; }
-
-        public string NamespaceWithTopModule { get; init; }
-
-        public string ClassName { get; init; }
-
-        public string RelativeCodePath { get; set; }
-
-        public string FullName => TypeUtil.MakeFullName(DeclaredNamespace, ClassName);
-
-        public string FullNameWithTopModule => TypeUtil.MakeFullName(NamespaceWithTopModule, ClassName);
-
-        public string GlobalQualifiedFullName => $"global::{FullNameWithTopModule}";
-
-        public string DataFileName => ClassName.ToLowerInvariant();
-
-        public List<ConstEntry> Entries { get; } = new();
-    }
-
-    /// <summary>
-    /// 描述一个生成常量成员及其运行时加载值。
-    /// </summary>
-    private sealed class ConstEntry
-    {
-        public string Name { get; init; }
-
-        public DefField ValueField { get; init; }
-
-        public DType Value { get; init; }
-
-        public string Source { get; init; }
-    }
-
-    /// <summary>
-    /// 当存在 ConstField 绑定时，要求在代码生成前提前加载数据，因为生成代码依赖已加载的值。
+    /// 当存在 ConstField 绑定时，要求在代码生成前提前加载数据，因为各语言生成代码依赖已加载的常量成员。
     /// </summary>
     public override bool RequireLoadedDataBeforeCodeGeneration(CustomProcessorContext context)
     {
-        return GetBindings(context).Count > 0;
+        return ConstFieldCustomProcessorUtil.GetBindings(context).Count > 0;
     }
 
     /// <summary>
-    /// 将 ConstField 类型名解析为 TString（带 marker tag），接管 DefAssembly 的类型名解析。
+    /// 将 ConstField 类型名解析为带 marker tag 的 TString。
     /// </summary>
     public override bool TryResolveTypeName(string typeName, bool nullable, Dictionary<string, string> tags, out TType result)
     {
@@ -114,7 +40,7 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
     }
 
     /// <summary>
-    /// 收集 ConstField 绑定，并将这些合成字段从常规业务导出中隐藏。
+    /// 收集 ConstField 绑定，并将合成字段从常规业务表导出中隐藏。
     /// </summary>
     public override void OnDefAssemblyCreated(CustomProcessorContext context, ref DefAssembly defAssembly)
     {
@@ -124,18 +50,18 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
             binding.ConstField.RuntimeExport = false;
         }
 
-        context.SetState(BindingsStateKey, bindings);
+        context.SetState(ConstFieldCustomProcessorUtil.BindingsStateKey, bindings);
     }
 
     /// <summary>
-    /// 在业务表数据全部可用后，构建每个常量类对应的导出内容。
+    /// 在业务表数据全部可用后，聚合每个常量类对应的导出数据并执行语言无关校验。
     /// </summary>
     public override void OnDataLoadFinished(CustomProcessorContext context, GenerationContext generationContext)
     {
-        var bindings = GetBindings(context);
+        var bindings = ConstFieldCustomProcessorUtil.GetBindings(context);
         if (bindings.Count == 0)
         {
-            context.SetState(ClassesStateKey, new List<ConstClassData>());
+            context.SetState(ConstFieldCustomProcessorUtil.ClassesStateKey, new List<ConstClassData>());
             return;
         }
 
@@ -162,50 +88,37 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
                     throw new Exception($"duplicate const member '{classData.FullNameWithTopModule}.{constName}', source:{record.Source}");
                 }
 
-                ValidateIdentifier(constName, $"const member '{classData.FullNameWithTopModule}.{constName}'");
+                ValidateBasicIdentifier(constName, $"const member '{classData.FullNameWithTopModule}.{constName}'");
                 if (string.Equals(constName, classData.ClassName, StringComparison.Ordinal))
                 {
                     throw new Exception($"const member '{classData.FullNameWithTopModule}.{constName}' can't be the same as class name");
+                }
+
+                DType value = record.Data.GetField(binding.ValueField.Name);
+                if (!binding.ValueField.CType.IsNullable && value == null)
+                {
+                    throw new Exception($"const class '{classData.FullNameWithTopModule}' member '{constName}' value is null but field '{binding.ValueField.Name}' is not nullable, source:{record.Source}");
                 }
 
                 classData.Entries.Add(new ConstEntry
                 {
                     Name = constName,
                     ValueField = binding.ValueField,
-                    Value = record.Data.GetField(binding.ValueField.Name),
+                    Value = value,
                     Source = record.Source,
                 });
             }
         }
 
-        var orderedClasses = classes.Values.OrderBy(c => c.FullNameWithTopModule, StringComparer.Ordinal).ToList();
+        var orderedClasses = classes.Values
+            .OrderBy(c => c.FullNameWithTopModule, StringComparer.Ordinal)
+            .ToList();
         ValidateDataFileNames(orderedClasses);
-        foreach (var classData in orderedClasses)
-        {
-            context.AddCodeInjectionLine("cs-bin", CustomProcessorCodeInjectionSlotNames.TablesConstructor, $"{classData.GlobalQualifiedFullName}.Load(loader(\"{classData.DataFileName}\"));");
-        }
-
-        context.SetState(ClassesStateKey, orderedClasses);
+        context.SetState(ConstFieldCustomProcessorUtil.ClassesStateKey, orderedClasses);
     }
 
     /// <summary>
-    /// 将生成的 ConstField 代码文件追加到 C# 二进制代码目标输出中。
-    /// </summary>
-    public override void OnCodeTargetGenerated(CustomProcessorContext context, ICodeTarget codeTarget, ref OutputFileManifest manifest)
-    {
-        if (!string.Equals(codeTarget.Name, "cs-bin", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        foreach (var classData in GetClasses(context))
-        {
-            manifest.AddFile(CreateCodeOutputFile(codeTarget, classData));
-        }
-    }
-
-    /// <summary>
-    /// 将生成的 ConstField 二进制数据文件追加到 Luban 的二进制数据目标输出中。
+    /// 统一向二进制数据目标（bin）追加 ConstField 字节流文件，避免 C#/C++ 等多语言处理器重复导出。
     /// </summary>
     public override void OnDataTargetGenerated(CustomProcessorContext context, IDataExporter dataExporter, IDataTarget dataTarget, ref OutputFileManifest manifest)
     {
@@ -215,40 +128,14 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
         }
 
         string ext = EnvManager.Current.GetOptionOrDefault(manifest.TargetName, BuiltinOptionNames.OutputDataExtension, false, "bytes");
-        foreach (var classData in GetClasses(context))
+        foreach (var classData in ConstFieldCustomProcessorUtil.GetClasses(context))
         {
-            manifest.AddFile(CreateDataOutputFile(classData, ext));
+            manifest.AddFile(CreateBinaryOutputFile(classData, ext));
         }
     }
 
     /// <summary>
-    /// 从处理器上下文读取缓存的绑定信息。
-    /// </summary>
-    private static List<ConstFieldBinding> GetBindings(CustomProcessorContext context)
-    {
-        if (context.TryGetState(BindingsStateKey, out List<ConstFieldBinding> bindings))
-        {
-            return bindings;
-        }
-
-        return new List<ConstFieldBinding>();
-    }
-
-    /// <summary>
-    /// 从处理器上下文读取缓存的生成类数据。
-    /// </summary>
-    private static List<ConstClassData> GetClasses(CustomProcessorContext context)
-    {
-        if (context.TryGetState(ClassesStateKey, out List<ConstClassData> classes))
-        {
-            return classes;
-        }
-
-        return new List<ConstClassData>();
-    }
-
-    /// <summary>
-    /// 扫描全部导出表中的 ConstField 声明，并校验其标签配置。
+    /// 扫描全部表中的 ConstField 声明，并校验其标签与结构约束。
     /// </summary>
     private static List<ConstFieldBinding> CollectBindings(DefAssembly defAssembly)
     {
@@ -282,12 +169,12 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
                     throw new Exception($"const field '{field}' value field '{valueFieldName}' can't also be ConstField");
                 }
 
-                var declaredNamespace = TypeUtil.GetNamespace(classFullName);
-                var className = TypeUtil.GetName(classFullName);
-                ValidateIdentifier(className, $"const class '{classFullName}'");
-                foreach (var nsSegment in declaredNamespace.Split('.', StringSplitOptions.RemoveEmptyEntries))
+                string declaredNamespace = TypeUtil.GetNamespace(classFullName);
+                string className = TypeUtil.GetName(classFullName);
+                ValidateBasicIdentifier(className, $"const class '{classFullName}'");
+                foreach (string nsSegment in declaredNamespace.Split('.', StringSplitOptions.RemoveEmptyEntries))
                 {
-                    ValidateIdentifier(nsSegment, $"const class namespace '{declaredNamespace}'");
+                    ValidateBasicIdentifier(nsSegment, $"const class namespace '{declaredNamespace}'");
                 }
 
                 bindings.Add(new ConstFieldBinding
@@ -405,119 +292,20 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
     }
 
     /// <summary>
-    /// 校验生成标识符，确保输出仍是合法的 C# 代码。
+    /// 校验语言无关的基础标识符语法。
     /// </summary>
-    private static void ValidateIdentifier(string name, string description)
+    private static void ValidateBasicIdentifier(string name, string description)
     {
-        if (string.IsNullOrWhiteSpace(name) || !s_identifierRegex.IsMatch(name))
+        if (!ConstFieldCustomProcessorUtil.IsValidBasicIdentifier(name))
         {
-            throw new Exception($"{description} has invalid C# identifier '{name}'");
-        }
-
-        if (s_csharpKeywords.Contains(name))
-        {
-            throw new Exception($"{description} can't use C# keyword '{name}'");
+            throw new Exception($"{description} has invalid identifier '{name}'");
         }
     }
 
     /// <summary>
-    /// 为常量类构建一个生成代码文件描述。
+    /// 为常量类构建二进制数据文件描述。
     /// </summary>
-    private static OutputFile CreateCodeOutputFile(ICodeTarget codeTarget, ConstClassData classData)
-    {
-        string defaultRelativePath = codeTarget.GetPathFromFullName(classData.FullName);
-        string fileExt = Path.GetExtension(defaultRelativePath);
-        string outputPath = string.IsNullOrWhiteSpace(classData.RelativeCodePath)
-            ? defaultRelativePath
-            : $"{classData.RelativeCodePath}/{classData.ClassName}{fileExt}";
-
-        return new OutputFile
-        {
-            File = outputPath,
-            Content = BuildCodeContent(codeTarget, classData),
-            Encoding = codeTarget.FileEncoding,
-        };
-    }
-
-    /// <summary>
-    /// 构建运行时从 ByteBuf 读取全部常量值的静态类代码。
-    /// </summary>
-    private static string BuildCodeContent(ICodeTarget codeTarget, ConstClassData classData)
-    {
-        string lineEnding = GetCodeLineEnding();
-        var sb = new StringBuilder();
-        string header = codeTarget.FileHeader ?? string.Empty;
-        if (!string.IsNullOrEmpty(header))
-        {
-            sb.Append(header.ReplaceLineEndings(lineEnding));
-        }
-
-        sb.Append("using Luban;").Append(lineEnding);
-        sb.Append(lineEnding);
-
-        if (!string.IsNullOrWhiteSpace(classData.NamespaceWithTopModule))
-        {
-            sb.Append("namespace ").Append(classData.NamespaceWithTopModule).Append(lineEnding);
-            sb.Append("{").Append(lineEnding);
-        }
-
-        string indent = string.IsNullOrWhiteSpace(classData.NamespaceWithTopModule) ? string.Empty : "    ";
-        sb.Append(indent).Append("public static partial class ").Append(classData.ClassName).Append(lineEnding);
-        sb.Append(indent).Append("{").Append(lineEnding);
-        foreach (var entry in classData.Entries)
-        {
-            sb.Append(indent).Append("    public static ")
-                .Append(entry.ValueField.CType.Apply(DeclaringTypeNameVisitor.Ins))
-                .Append(' ')
-                .Append(entry.Name)
-                .Append(" { get; private set; }")
-                .Append(lineEnding);
-        }
-
-        if (classData.Entries.Count > 0)
-        {
-            sb.Append(lineEnding);
-        }
-
-        sb.Append(indent).Append("    internal static void Load(ByteBuf _buf)").Append(lineEnding);
-        sb.Append(indent).Append("    {").Append(lineEnding);
-        sb.Append(indent).Append("        int __n = _buf.ReadSize();").Append(lineEnding);
-        sb.Append(indent).Append("        if (__n != ").Append(classData.Entries.Count).Append(") throw new SerializationException(\"const class '")
-            .Append(classData.FullNameWithTopModule)
-            .Append("' count not match\");")
-            .Append(lineEnding);
-        foreach (var entry in classData.Entries)
-        {
-            sb.Append(indent)
-                .Append("        ")
-                .Append(entry.ValueField.CType.Apply(BinaryDeserializeVisitor.Ins, "_buf", entry.Name))
-                .Append(lineEnding);
-        }
-
-        sb.Append(indent).Append("    }").Append(lineEnding);
-        sb.Append(indent).Append("}").Append(lineEnding);
-
-        if (!string.IsNullOrWhiteSpace(classData.NamespaceWithTopModule))
-        {
-            sb.Append("}").Append(lineEnding);
-        }
-
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// 获取当前生成代码使用的换行风格。
-    /// </summary>
-    private static string GetCodeLineEnding()
-    {
-        string endings = EnvManager.Current.GetOptionOrDefault("code", BuiltinOptionNames.LineEnding, true, "").ToLowerInvariant();
-        return StringUtil.GetLineEnding(endings);
-    }
-
-    /// <summary>
-    /// 为常量类构建一个生成二进制文件描述。
-    /// </summary>
-    private static OutputFile CreateDataOutputFile(ConstClassData classData, string fileExt)
+    private static OutputFile CreateBinaryOutputFile(ConstClassData classData, string fileExt)
     {
         var buffer = new ByteBuf();
         buffer.WriteSize(classData.Entries.Count);
@@ -568,55 +356,25 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
     {
         public static ConstFieldBinaryDataVisitor Ins { get; } = new();
 
-        public void Accept(DBool type, ByteBuf x)
-        {
-            x.WriteBool(type.Value);
-        }
+        public void Accept(DBool type, ByteBuf x) => x.WriteBool(type.Value);
 
-        public void Accept(DByte type, ByteBuf x)
-        {
-            x.WriteByte(type.Value);
-        }
+        public void Accept(DByte type, ByteBuf x) => x.WriteByte(type.Value);
 
-        public void Accept(DShort type, ByteBuf x)
-        {
-            x.WriteShort(type.Value);
-        }
+        public void Accept(DShort type, ByteBuf x) => x.WriteShort(type.Value);
 
-        public void Accept(DInt type, ByteBuf x)
-        {
-            x.WriteInt(type.Value);
-        }
+        public void Accept(DInt type, ByteBuf x) => x.WriteInt(type.Value);
 
-        public void Accept(DLong type, ByteBuf x)
-        {
-            x.WriteLong(type.Value);
-        }
+        public void Accept(DLong type, ByteBuf x) => x.WriteLong(type.Value);
 
-        public void Accept(DFloat type, ByteBuf x)
-        {
-            x.WriteFloat(type.Value);
-        }
+        public void Accept(DFloat type, ByteBuf x) => x.WriteFloat(type.Value);
 
-        public void Accept(DDouble type, ByteBuf x)
-        {
-            x.WriteDouble(type.Value);
-        }
+        public void Accept(DDouble type, ByteBuf x) => x.WriteDouble(type.Value);
 
-        public void Accept(DEnum type, ByteBuf x)
-        {
-            x.WriteInt(type.Value);
-        }
+        public void Accept(DEnum type, ByteBuf x) => x.WriteInt(type.Value);
 
-        public void Accept(DString type, ByteBuf x)
-        {
-            x.WriteString(type.Value);
-        }
+        public void Accept(DString type, ByteBuf x) => x.WriteString(type.Value);
 
-        public void Accept(DDateTime type, ByteBuf x)
-        {
-            x.WriteLong(type.UnixTimeOfCurrentContext());
-        }
+        public void Accept(DDateTime type, ByteBuf x) => x.WriteLong(type.UnixTimeOfCurrentContext());
 
         public void Accept(DBean type, ByteBuf x)
         {
@@ -655,20 +413,11 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
             }
         }
 
-        public void Accept(DArray type, ByteBuf x)
-        {
-            WriteList(type.Datas, x);
-        }
+        public void Accept(DArray type, ByteBuf x) => WriteList(type.Datas, x);
 
-        public void Accept(DList type, ByteBuf x)
-        {
-            WriteList(type.Datas, x);
-        }
+        public void Accept(DList type, ByteBuf x) => WriteList(type.Datas, x);
 
-        public void Accept(DSet type, ByteBuf x)
-        {
-            WriteList(type.Datas, x);
-        }
+        public void Accept(DSet type, ByteBuf x) => WriteList(type.Datas, x);
 
         public void Accept(DMap type, ByteBuf x)
         {
@@ -680,9 +429,6 @@ public sealed class ConstFieldCustomProcessor : CustomProcessorBase
             }
         }
 
-        /// <summary>
-        /// 将一个有序序列按 Luban 规则写入 ByteBuf。
-        /// </summary>
         private void WriteList(List<DType> datas, ByteBuf x)
         {
             x.WriteSize(datas.Count);

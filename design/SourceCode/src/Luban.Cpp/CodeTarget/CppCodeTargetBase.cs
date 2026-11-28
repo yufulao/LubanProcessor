@@ -21,7 +21,9 @@
 using Luban.CodeFormat;
 using Luban.CodeTarget;
 using Luban.Cpp.TemplateExtensions;
+using Luban.CustomProcessor;
 using Luban.Defs;
+using Luban.Tmpl;
 using Scriban;
 using Scriban.Runtime;
 
@@ -34,6 +36,11 @@ public abstract class CppCodeTargetBase : TemplateCodeTargetBase
     protected override string FileSuffixName => "cpp";
 
     protected override ICodeStyle DefaultCodeStyle => CodeFormatManager.Ins.CppDefaultCodeStyle;
+
+    protected override string GetFileNameWithoutExtByTypeName(string name)
+    {
+        return name.Replace('.', '/');
+    }
 
     private static readonly HashSet<string> s_preservedKeyWords = new HashSet<string>
     {
@@ -139,31 +146,186 @@ public abstract class CppCodeTargetBase : TemplateCodeTargetBase
         return CreateOutputFile(outputFileName, schemaCpp.ToResult(FileHeader));
     }
 
+    private string GetHeaderFileName(string fullName)
+    {
+        return $"{GetFileNameWithoutExtByTypeName(fullName)}.h";
+    }
+
+    private string GetSourceFileName(string fullName)
+    {
+        return $"{GetFileNameWithoutExtByTypeName(fullName)}.cpp";
+    }
+
+    private OutputFile GenerateSplitTablesHeader(GenerationContext ctx, string outputFileName)
+    {
+        var template = GetTemplate("tables_h");
+        var tplCtx = CreateTemplateContext(template);
+        var extraEnvs = new ScriptObject
+        {
+            { "__ctx", ctx},
+            { "__top_module", ctx.Target.TopModule },
+            { "__tables", ctx.ExportTables},
+            { "__table_header_files", ctx.ExportTables.Select(table => GetHeaderFileName(table.FullName)).ToList()},
+            { "__custom_processor_tables_header_include_lines", ctx.CustomProcessorContext?.GetCodeInjectionLines(Name, CustomProcessorCodeInjectionSlotNames.TablesHeaderIncludes) ?? Array.Empty<string>()},
+            { "__code_style", CodeStyle},
+        };
+        tplCtx.PushGlobal(extraEnvs);
+        var writer = new CodeWriter();
+        writer.Write(template.Render(tplCtx));
+        return CreateOutputFile(outputFileName, writer.ToResult(FileHeader));
+    }
+
+    private OutputFile GenerateSplitTablesCpp(GenerationContext ctx, string headerFileName, string outputFileName)
+    {
+        var template = GetTemplate("tables_cpp");
+        var tplCtx = CreateTemplateContext(template);
+        var extraEnvs = new ScriptObject
+        {
+            { "__ctx", ctx},
+            { "__top_module", ctx.Target.TopModule },
+            { "__tables", ctx.ExportTables},
+            { "__tables_header_file", headerFileName},
+            { "__custom_processor_tables_constructor_lines", ctx.CustomProcessorContext?.GetCodeInjectionLines(Name, Luban.CustomProcessor.CustomProcessorCodeInjectionSlotNames.TablesConstructor) ?? Array.Empty<string>()},
+            { "__code_style", CodeStyle},
+        };
+        tplCtx.PushGlobal(extraEnvs);
+        var writer = new CodeWriter();
+        writer.Write(template.Render(tplCtx));
+        return CreateOutputFile(outputFileName, writer.ToResult(FileHeader));
+    }
+
+    private OutputFile GenerateSplitEnumHeader(GenerationContext ctx, DefEnum @enum)
+    {
+        var enumWriter = new CodeWriter();
+        GenerateEnum(ctx, @enum, enumWriter);
+
+        var template = GetTemplate("enum_h");
+        var tplCtx = CreateTemplateContext(template);
+        var extraEnvs = new ScriptObject
+        {
+            { "__ctx", ctx},
+            { "__enum", @enum},
+            { "__enum_code", enumWriter.ToResult(null)},
+            { "__code_style", CodeStyle},
+        };
+        tplCtx.PushGlobal(extraEnvs);
+        var writer = new CodeWriter();
+        writer.Write(template.Render(tplCtx));
+        return CreateOutputFile(GetHeaderFileName(@enum.FullName), writer.ToResult(FileHeader));
+    }
+
+    private OutputFile GenerateSplitBeanHeader(GenerationContext ctx, DefBean bean)
+    {
+        var beanWriter = new CodeWriter();
+        GenerateBean(ctx, bean, beanWriter);
+
+        var template = GetTemplate("bean_h");
+        var tplCtx = CreateTemplateContext(template);
+        var extraEnvs = new ScriptObject
+        {
+            { "__ctx", ctx},
+            { "__top_module", ctx.Target.TopModule },
+            { "__bean", bean},
+            { "__beans", ctx.ExportBeans},
+            { "__bean_code", beanWriter.ToResult(null)},
+            { "__enum_header_files", ctx.ExportEnums.Select(@enum => GetHeaderFileName(@enum.FullName)).ToList()},
+            { "__code_style", CodeStyle},
+        };
+        tplCtx.PushGlobal(extraEnvs);
+        var writer = new CodeWriter();
+        writer.Write(template.Render(tplCtx));
+        return CreateOutputFile(GetHeaderFileName(bean.FullName), writer.ToResult(FileHeader));
+    }
+
+    private OutputFile GenerateSplitBeanCpp(GenerationContext ctx, DefBean bean)
+    {
+        var template = GetTemplate("bean_cpp");
+        var tplCtx = CreateTemplateContext(template);
+        var extraEnvs = new ScriptObject
+        {
+            { "__ctx", ctx},
+            { "__top_module", ctx.Target.TopModule },
+            { "__bean", bean},
+            { "__bean_header_file", GetHeaderFileName(bean.FullName)},
+            { "__bean_header_files", ctx.ExportBeans.Select(item => GetHeaderFileName(item.FullName)).ToList()},
+            { "__code_style", CodeStyle},
+        };
+        tplCtx.PushGlobal(extraEnvs);
+        var writer = new CodeWriter();
+        writer.Write(template.Render(tplCtx));
+        return CreateOutputFile(GetSourceFileName(bean.FullName), writer.ToResult(FileHeader));
+    }
+
+    private OutputFile GenerateSplitTableHeader(GenerationContext ctx, DefTable table)
+    {
+        var tableWriter = new CodeWriter();
+        GenerateTable(ctx, table, tableWriter);
+
+        var template = GetTemplate("table_h");
+        var tplCtx = CreateTemplateContext(template);
+        var extraEnvs = new ScriptObject
+        {
+            { "__ctx", ctx},
+            { "__top_module", ctx.Target.TopModule },
+            { "__table", table},
+            { "__table_code", tableWriter.ToResult(null)},
+            { "__value_bean_header_file", GetHeaderFileName(table.ValueTType.DefBean.FullName)},
+            { "__enum_header_files", ctx.ExportEnums.Select(@enum => GetHeaderFileName(@enum.FullName)).ToList()},
+            { "__code_style", CodeStyle},
+        };
+        tplCtx.PushGlobal(extraEnvs);
+        var writer = new CodeWriter();
+        writer.Write(template.Render(tplCtx));
+        return CreateOutputFile(GetHeaderFileName(table.FullName), writer.ToResult(FileHeader));
+    }
+
     public override void Handle(GenerationContext ctx, OutputFileManifest manifest)
     {
-        string schemaFileNameWithoutExt = EnvManager.Current.GetOptionOrDefault(Name, "schemaFileNameWithoutExt", true, "schema");
-        string schemaFileName = $"{schemaFileNameWithoutExt}.h";
-        manifest.AddFile(GenerateSchemaHeader(ctx, schemaFileName));
-
-        var cppTasks = new List<Task<OutputFile>>();
-        var beanTypes = ctx.ExportBeans;
-
-        int typeCountPerStubFile = int.Parse(EnvManager.Current.GetOptionOrDefault(Name, "typeCountPerStubFile", true, "100"));
-
-        for (int i = 0, n = beanTypes.Count; i < n; i += typeCountPerStubFile)
+        if (!TemplateManager.Ins.TryGetTemplate($"{TemplateDir}/tables_h", out _))
         {
-            int startIndex = i;
-            cppTasks.Add(Task.Run(() =>
-                GenerateSchemaCpp(ctx,
-                    beanTypes.GetRange(startIndex, Math.Min(typeCountPerStubFile, beanTypes.Count - startIndex)),
-                    schemaFileName,
-                    $"{schemaFileNameWithoutExt}_{startIndex / typeCountPerStubFile}.cpp")));
+            string schemaHeaderFile = EnvManager.Current.GetOptionOrDefault(Name, "outputHeaderFile", true, "schema.h");
+            string schemaCppFile = EnvManager.Current.GetOptionOrDefault(Name, "outputCppFile", true, "schema.cpp");
+            manifest.AddFile(GenerateSchemaHeader(ctx, schemaHeaderFile));
+            manifest.AddFile(GenerateSchemaCpp(ctx, ctx.ExportBeans, schemaHeaderFile, schemaCppFile));
+            return;
         }
 
-        Task.WaitAll(cppTasks.ToArray());
-        foreach (var cppTask in cppTasks)
+        manifest.AddFile(GenerateSplitTablesHeader(ctx, "Tables.h"));
+        manifest.AddFile(GenerateSplitTablesCpp(ctx, "Tables.h", "Tables.cpp"));
+
+        foreach (var @enum in ctx.ExportEnums)
         {
-            manifest.AddFile(cppTask.Result);
+            manifest.AddFile(GenerateSplitEnumHeader(ctx, @enum));
+        }
+
+        var beanTasks = ctx.ExportBeans.Select(bean => Task.Run(() =>
+        {
+            return new[]
+            {
+                GenerateSplitBeanHeader(ctx, bean),
+                GenerateSplitBeanCpp(ctx, bean),
+            };
+        })).ToList();
+
+        var tableTasks = ctx.ExportTables.Select(table => Task.Run(() =>
+        {
+            return GenerateSplitTableHeader(ctx, table);
+        })).ToList();
+
+        Task.WaitAll(beanTasks.ToArray());
+        Task.WaitAll(tableTasks.ToArray());
+
+        foreach (var task in beanTasks)
+        {
+            foreach (var file in task.Result)
+            {
+                manifest.AddFile(file);
+            }
+        }
+
+        foreach (var task in tableTasks)
+        {
+            manifest.AddFile(task.Result);
         }
     }
 }

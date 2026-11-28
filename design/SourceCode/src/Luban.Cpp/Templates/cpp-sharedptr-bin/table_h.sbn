@@ -1,0 +1,9 @@
+#pragma once
+
+#include "CfgBean.h"
+#include "{{__value_bean_header_file}}"
+{{~for file in __enum_header_files~}}
+#include "{{file}}"
+{{~end~}}
+
+{{__table_code}}

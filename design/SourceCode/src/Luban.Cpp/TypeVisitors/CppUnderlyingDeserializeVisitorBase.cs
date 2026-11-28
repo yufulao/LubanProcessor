@@ -28,80 +28,80 @@ public abstract class CppUnderlyingDeserializeVisitorBase : ITypeFuncVisitor<str
 {
     public string Accept(TBool type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if (!{bufName}.readBool({fieldName})) return false;";
+        return $"if (!{bufName}.readBool({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TByte type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readByte({fieldName})) return false;";
+        return $"if (!{bufName}.readByte({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TShort type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readShort({fieldName})) return false;";
+        return $"if (!{bufName}.readShort({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TInt type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readInt({fieldName})) return false;";
+        return $"if (!{bufName}.readInt({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TLong type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readLong({fieldName})) return false;";
+        return $"if (!{bufName}.readLong({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TFloat type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readFloat({fieldName})) return false;";
+        return $"if (!{bufName}.readFloat({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TDouble type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readDouble({fieldName})) return false;";
+        return $"if (!{bufName}.readDouble({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TEnum type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"{{int __enum_temp__; if(!{bufName}.readInt(__enum_temp__)) return false; {fieldName} = {CppTemplateExtension.MakeTypeCppName(type.DefEnum)}(__enum_temp__); }}";
+        return $"{{ ::luban::int32 enum_value = 0; if (!{bufName}.readInt(enum_value)) {{ return false; }} {fieldName} = static_cast<{CppTemplateExtension.MakeTypeCppName(type.DefEnum)}>(enum_value); }}";
     }
 
     public string Accept(TString type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readString({fieldName})) return false;";
+        return $"if (!{bufName}.readString({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TBean type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{CppTemplateExtension.MakeTypeCppName(type.DefBean)}::deserialize{type.DefBean.Name}({bufName}, {fieldName})) return false;";
+        return $"if (!{CppTemplateExtension.MakeTypeCppName(type.DefBean)}::deserialize{type.DefBean.Name}({bufName}, {fieldName})) {{ return false; }}";
     }
 
     public string Accept(TDateTime type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
-        return $"if(!{bufName}.readLong({fieldName})) return false;";
+        return $"if (!{bufName}.readLong({fieldName})) {{ return false; }}";
     }
 
     public string Accept(TArray type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
         var suffix = depth == 0 ? "" : $"_{depth}";
-        return $"{{::luban::int32 n{suffix}; if(!{bufName}.readSize(n{suffix})) return false; n{suffix} = std::min(n{suffix}, ::luban::int32({bufName}.size())); {fieldName}.reserve(n{suffix});for(int i{suffix} = 0 ; i{suffix} < n{suffix} ; i{suffix}++) {{ {type.ElementType.Apply(typeVisitor)} _e{suffix}; {type.ElementType.Apply(this, bufName, $"_e{suffix}", depth + 1, typeVisitor)} {fieldName}.push_back(_e{suffix});}}}}";
+        return $"{{ ::luban::int32 n{suffix} = 0; if (!{bufName}.readSize(n{suffix})) {{ return false; }} n{suffix} = std::min(n{suffix}, static_cast<::luban::int32>({bufName}.size())); {fieldName}.reserve(n{suffix}); for (int i{suffix} = 0; i{suffix} < n{suffix}; ++i{suffix}) {{ {type.ElementType.Apply(typeVisitor)} element{suffix}; {type.ElementType.Apply(this, bufName, $"element{suffix}", depth + 1, typeVisitor)} {fieldName}.push_back(element{suffix}); }} }}";
     }
 
     public string Accept(TList type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
         var suffix = depth == 0 ? "" : $"_{depth}";
-        return $"{{::luban::int32 n{suffix}; if(!{bufName}.readSize(n{suffix})) return false; n{suffix} = std::min(n{suffix}, ::luban::int32({bufName}.size())); {fieldName}.reserve(n{suffix});for(int i{suffix} = 0 ; i{suffix} < n{suffix} ; i{suffix}++) {{ {type.ElementType.Apply(typeVisitor)} _e{suffix}; {type.ElementType.Apply(this, bufName, $"_e{suffix}", depth + 1, typeVisitor)} {fieldName}.push_back(_e{suffix});}}}}";
+        return $"{{ ::luban::int32 n{suffix} = 0; if (!{bufName}.readSize(n{suffix})) {{ return false; }} n{suffix} = std::min(n{suffix}, static_cast<::luban::int32>({bufName}.size())); {fieldName}.reserve(n{suffix}); for (int i{suffix} = 0; i{suffix} < n{suffix}; ++i{suffix}) {{ {type.ElementType.Apply(typeVisitor)} element{suffix}; {type.ElementType.Apply(this, bufName, $"element{suffix}", depth + 1, typeVisitor)} {fieldName}.push_back(element{suffix}); }} }}";
     }
 
     public string Accept(TSet type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
         var suffix = depth == 0 ? "" : $"_{depth}";
-        return $"{{::luban::int32 n{suffix}; if(!{bufName}.readSize(n{suffix})) return false; n{suffix} = std::min(n{suffix}, ::luban::int32({bufName}.size())); {fieldName}.reserve(n{suffix} * 3 / 2);for(int i{suffix} = 0 ; i{suffix} < n{suffix} ; i{suffix}++) {{ {type.ElementType.Apply(typeVisitor)} _e{suffix}; {type.ElementType.Apply(this, bufName, $"_e{suffix}", depth + 1, typeVisitor)} {fieldName}.insert(_e{suffix});}}}}";
+        return $"{{ ::luban::int32 n{suffix} = 0; if (!{bufName}.readSize(n{suffix})) {{ return false; }} n{suffix} = std::min(n{suffix}, static_cast<::luban::int32>({bufName}.size())); {fieldName}.reserve(n{suffix} * 3 / 2); for (int i{suffix} = 0; i{suffix} < n{suffix}; ++i{suffix}) {{ {type.ElementType.Apply(typeVisitor)} element{suffix}; {type.ElementType.Apply(this, bufName, $"element{suffix}", depth + 1, typeVisitor)} {fieldName}.insert(element{suffix}); }} }}";
     }
 
     public string Accept(TMap type, string bufName, string fieldName, int depth, ITypeFuncVisitor<string> typeVisitor)
     {
         var suffix = depth == 0 ? "" : $"_{depth}";
-        return $"{{::luban::int32 n{suffix}; if(!{bufName}.readSize(n{suffix})) return false; n{suffix} = std::min(n{suffix}, (::luban::int32){bufName}.size()); {fieldName}.reserve(n{suffix} * 3 / 2);for(int i{suffix} = 0 ; i{suffix} < n{suffix} ; i{suffix}++) {{ {type.KeyType.Apply(typeVisitor)} _k{suffix}; {type.KeyType.Apply(this, bufName, $"_k{suffix}", depth + 1, typeVisitor)} {type.ValueType.Apply(typeVisitor)} _v{suffix}; {type.ValueType.Apply(this, bufName, $"_v{suffix}", depth + 1, typeVisitor)} {fieldName}[_k{suffix}] = _v{suffix};}}}}";
+        return $"{{ ::luban::int32 n{suffix} = 0; if (!{bufName}.readSize(n{suffix})) {{ return false; }} n{suffix} = std::min(n{suffix}, static_cast<::luban::int32>({bufName}.size())); {fieldName}.reserve(n{suffix} * 3 / 2); for (int i{suffix} = 0; i{suffix} < n{suffix}; ++i{suffix}) {{ {type.KeyType.Apply(typeVisitor)} key{suffix}; {type.KeyType.Apply(this, bufName, $"key{suffix}", depth + 1, typeVisitor)} {type.ValueType.Apply(typeVisitor)} value{suffix}; {type.ValueType.Apply(this, bufName, $"value{suffix}", depth + 1, typeVisitor)} {fieldName}[key{suffix}] = value{suffix}; }} }}";
     }
 }

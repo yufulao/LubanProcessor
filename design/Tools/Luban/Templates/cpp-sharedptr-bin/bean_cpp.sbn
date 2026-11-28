@@ -1,0 +1,57 @@
+#include "{{__bean_header_file}}"
+
+{{~for file in __bean_header_files~}}
+{{~if file != __bean_header_file~}}
+#include "{{file}}"
+{{~end~}}
+{{~end~}}
+
+{{namespace_with_grace_begin __top_module}}
+
+bool {{make_cpp_name __bean.full_name}}::deserialize(::luban::ByteBuf &_buf) {
+    {{~if __bean.parent_def_type~}}
+    if (!{{make_cpp_name __bean.parent_def_type.full_name}}::deserialize(_buf)) {
+        return false;
+    }
+    {{~end~}}
+
+    {{~ for field in __bean.export_fields ~}}
+    {{deserialize '_buf' (format_field_name __code_style field.name) field.ctype}}
+    {{~end}}
+
+    return true;
+}
+
+bool {{make_cpp_name __bean.full_name}}::deserialize{{__bean.name}}(::luban::ByteBuf &_buf, ::luban::SharedPtr<{{make_cpp_name __bean.full_name}}> &_out) {
+{{~if __bean.is_abstract_type~}}
+    int32_t id;
+    if (!_buf.readInt(id)) {
+        return false;
+    }
+    switch (id) {
+    {{~for child in __bean.hierarchy_not_abstract_children~}}
+        case {{make_type_cpp_name child}}::__ID__: {
+            _out.reset(LUBAN_NEW({{make_type_cpp_name child}}));
+            if (_out->deserialize(_buf)) {
+                return true;
+            }
+            _out.reset();
+            return false;
+        }
+    {{~end~}}
+        default: {
+            _out = nullptr;
+            return false;
+        }
+    }
+{{~else~}}
+    _out.reset(LUBAN_NEW({{make_type_cpp_name __bean}}));
+    if (_out->deserialize(_buf)) {
+        return true;
+    }
+    _out.reset();
+    return false;
+{{~end~}}
+}
+
+{{namespace_with_grace_end __top_module}}

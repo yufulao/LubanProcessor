@@ -23,7 +23,7 @@
 - **生命周期 Hook**：覆盖 schema 解析 → 数据加载 → 代码生成 → 数据生成 → 落盘全链路
 - **自注册**：`[CustomProcessorAttribute]` 标注即自动注册，新增功能无需改框架
 - **跨 Processor 通讯**：`CustomProcessorContext` key-value 状态容器 + 原生文件代码注入槽
-- **分层设计**：`Luban.Core`（语言无关接口）/ `Luban.CSharp`（C# 生成实现），支持扩展到其他目标语言
+- **分层设计**：`Luban.Core`（语言无关核心解析、校验与统一 `bin` 导出，`Priority = 200+`）/ `Luban.CSharp` / `Luban.Cpp` / `Luban.Lua`（各目标语言独立代码与模块生成，`Priority = 100`），原生支持 C#、C++、Lua 多语言扩展
 
 ### l10n — 多语言 Id 自动分配
 
@@ -44,16 +44,19 @@
 
 ### ConstDict — 运行时多维索引字典
 
-- 在 `__tables__.xlsx` 的 tags 列声明，导表生成 `partial` 文件
-- 运行时 `CfgXxx.字典名[key]` 直接查找，无需遍历 `DataList.Where()`
+- 在 `__tables__.xlsx` 的 tags 列声明，按目标语言自动输出对应实现：
+  - **C#（`cs-bin`）**：生成独立 `CfgXxx.ConstDict.cs` partial 文件，零侵入主表模板，支持 `ctor` / `resolve` 与 `ref` 投影
+  - **C++（`cpp-sharedptr-bin`）**：通过模板插槽注入表类成员与 `getXxx()` 查询接口
+  - **Lua（`lua-lua` + `lua-module` / `lua`）**：导表期预计算确定性索引表（支持普通字段、`@row` 与 `ref` 跨表引用），内嵌进 `cfg_*_data.lua` 或输出独立 `*_const_dict.lua`
 - 支持 `one`（一对一）/ `list`（一对多）两种模式，key nullable 时自动跳过 null 行
-- 基于 `partial void` 注入，无声明时编译器消除调用，零开销
 
 ### ConstField — 静态常量类提炼
 
-- 在字段 type 列声明，将配置行的指定字段值提炼为 C# 静态常量类
-- 与配表同步，导表后常量自动更新，IDE 全程类型检查和跳转
-- 多表共用同一 `class` 时自动合并，走 `ByteBuf` 协议复用原生 `loader`
+- 在字段 type 列声明，将配置行的指定字段值提炼为静态常量定义：
+  - **C#（`cs-bin`）**：生成 `DefXxx.cs` 静态类 + `.bytes`，复用原生 `ByteBuf` `loader`
+  - **C++（`cpp-sharedptr-bin`）**：生成 `DefXxx.h` / `DefXxx.cpp` + `.bytes`，自动注入 `Tables.h` / `Tables.cpp`
+  - **Lua（`lua-lua`）**：生成独立 `snake_case.lua` 纯字面量模块（如 `def_planet.lua`），同时为每个导出枚举生成独立 `def_*.lua`（如 `def_language.lua`），可直接按模块 `require`
+- 多表共用同一 `class` 时自动合并，核心层统一校验重复成员名、路径冲突与 `.bytes` 文件名唯一性
 
 ---
 
@@ -63,23 +66,39 @@
 SourceCode/src/
 ├── Luban.Core/
 │   └── CustomProcessor/
-│       ├── CustomProcessorBase.cs          # 生命周期基类
-│       ├── CustomProcessorManager.cs       # 注册 & Dispatch
-│       ├── CustomProcessorContext.cs       # 跨 Processor 状态容器
-│       ├── ICustomFieldLoadContext.cs      # 数据加载 hook 上下文接口
-│       ├── ConstDict/                      # ConstDict 公共工具（语言无关）
-│       ├── ConstField/                     # ConstField 公共工具（语言无关）
-│       └── L10n/                           # l10n 公共工具（语言无关）
-└── Luban.CSharp/
+│       ├── CustomProcessorBase.cs              # 生命周期基类
+│       ├── CustomProcessorManager.cs           # 注册 & Dispatch（按 Priority 降序）
+│       ├── CustomProcessorContext.cs           # 跨 Processor 状态容器 & 目标检测
+│       ├── CustomProcessorCodeInjectionSlotNames.cs
+│       ├── ICustomFieldLoadContext.cs          # 数据加载 hook 上下文接口
+│       ├── ConstDict/                          # ConstDict 核心模型与校验（Priority = 200）
+│       ├── ConstField/                         # ConstField 核心模型、校验与统一 bin 导出（Priority = 210）
+│       └── L10n/                               # l10n 公共工具（语言无关）
+├── Luban.CSharp/
+│   └── CustomProcessor/
+│       ├── CSharpCustomProcessorUtil.cs
+│       ├── ConstDict/CSharpConstDictCustomProcessor.cs
+│       ├── ConstField/CSharpConstFieldCustomProcessor.cs
+│       └── L10n/L10nCustomProcessor.cs
+├── Luban.Cpp/
+│   └── CustomProcessor/
+│       ├── CppCustomProcessorUtil.cs
+│       ├── ConstDict/CppConstDictCustomProcessor.cs
+│       └── ConstField/CppConstFieldCustomProcessor.cs
+└── Luban.Lua/
+    ├── DataTarget/
+    │   └── LuaModuleDataTarget.cs              # 对齐规范的 -d lua-module 导出目标
     └── CustomProcessor/
-        ├── ConstDict/ConstDictCustomProcessor.cs
-        ├── ConstField/ConstFieldCustomProcessor.cs
-        └── L10n/L10nCustomProcessor.cs
+        ├── LuaCustomProcessorUtil.cs
+        ├── ConstDict/LuaConstDictCustomProcessor.cs
+        ├── ConstField/LuaConstFieldCustomProcessor.cs
+        ├── Enum/LuaEnumCustomProcessor.cs
+        └── Module/LuaTablesModuleCustomProcessor.cs
 
 client/Assets/Scripts/l10n/
-├── UIText.cs                               # 封装 TMP，含静态文本 + 复制防呆
+├── UIText.cs                                   # 封装 TMP，含静态文本 + 复制防呆
 └── Editor/
-    └── L10nPrefabScanner.cs                # Prefab 扫描 & 回写编辑器工具
+    └── L10nPrefabScanner.cs                    # Prefab 扫描 & 回写编辑器工具
 ```
 
 ---
